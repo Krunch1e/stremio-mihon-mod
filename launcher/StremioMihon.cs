@@ -32,8 +32,6 @@ namespace StremioMihonLauncher
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             string stremioDir = Path.Combine(localAppData, "Programs", "Stremio");
             string stremioShell = Path.Combine(stremioDir, "stremio-shell-ng.exe");
-            string stremioRuntime = Path.Combine(stremioDir, "stremio-runtime.exe");
-            string stremioServerJs = Path.Combine(stremioDir, "server.js");
 
             string currentDir = AppDomain.CurrentDomain.BaseDirectory;
 
@@ -60,27 +58,7 @@ namespace StremioMihonLauncher
                 return;
             }
 
-            // 1. Ensure Stremio local streaming server is running on 11470 with CORS enabled
-            if (!IsPortOpen("127.0.0.1", 11470, 200))
-            {
-                ProcessStartInfo runtimePsi = new ProcessStartInfo
-                {
-                    FileName = stremioRuntime,
-                    Arguments = "\"" + stremioServerJs + "\"",
-                    WorkingDirectory = stremioDir,
-                    CreateNoWindow = true,
-                    UseShellExecute = false,
-                    WindowStyle = ProcessWindowStyle.Hidden
-                };
-                runtimePsi.EnvironmentVariables["NO_CORS"] = "1";
-                try
-                {
-                    Process.Start(runtimePsi);
-                }
-                catch { }
-            }
-
-            // 2. Ensure custom WebUI server is running on port 8080 if server script exists
+            // 1. Ensure custom WebUI server is running on port 8080
             if (!IsPortOpen("127.0.0.1", 8080, 200) && httpServerScript != null)
             {
                 string nodeExe = "node.exe";
@@ -102,35 +80,61 @@ namespace StremioMihonLauncher
                 try
                 {
                     Process.Start(webPsi);
+                    // Wait briefly for the local WebUI server to bind port 8080 on cold start
+                    for (int i = 0; i < 40; i++)
+                    {
+                        if (IsPortOpen("127.0.0.1", 8080, 50)) break;
+                        System.Threading.Thread.Sleep(50);
+                    }
                 }
                 catch { }
             }
 
-            // 3. Close old shell instances if any are hanging
-            try
+            // 2. Close old shell and runtime instances if any are hanging (ensures clean NO_CORS inheritance)
+            foreach (string procName in new[] { "stremio-shell-ng", "stremio-runtime" })
             {
-                foreach (var proc in Process.GetProcessesByName("stremio-shell-ng"))
+                try
                 {
-                    proc.Kill();
+                    var procs = Process.GetProcessesByName(procName);
+                    foreach (var proc in procs)
+                    {
+                        proc.Kill();
+                        proc.WaitForExit(500);
+                    }
                 }
+                catch { }
             }
-            catch { }
 
-            // 4. Launch native Stremio desktop shell
+            // 3. Launch native Stremio desktop shell with WebUI URL override and NO_CORS inherited by server.js
             string webUiUrl = "http://localhost:8080/?streamingServerUrl=http%3A%2F%2F127.0.0.1%3A11470%2F";
             ProcessStartInfo shellPsi = new ProcessStartInfo
             {
                 FileName = stremioShell,
-                Arguments = "--webui-url \"" + webUiUrl + "\"",
+                Arguments = "--webui-url=" + webUiUrl,
                 WorkingDirectory = stremioDir,
-                UseShellExecute = true
+                UseShellExecute = false
             };
+            shellPsi.EnvironmentVariables["WEBUI_URL"] = webUiUrl;
+            shellPsi.EnvironmentVariables["NO_CORS"] = "1";
 
             try
             {
                 Process.Start(shellPsi);
             }
-            catch { }
+            catch
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = stremioShell,
+                        Arguments = "--webui-url=" + webUiUrl,
+                        WorkingDirectory = stremioDir,
+                        UseShellExecute = true
+                    });
+                }
+                catch { }
+            }
         }
     }
 }

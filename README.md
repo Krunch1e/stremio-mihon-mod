@@ -70,11 +70,14 @@ Your Home screen shelf is filtered to strictly render titles currently assigned 
    npm run build
    ```
 
-3. **Launch with Native Desktop Shell:**
+3. **One-Click Install / Reinstall After Updates (Recommended):**
+   - Double-click `launcher/Install-Stremio-Mihon.bat` (it builds the frontend if needed, compiles `StremioMihon.exe` if missing, restores Start Menu / Desktop shortcuts overwritten by official Stremio updates, and launches Stremio with Mihon Mod).
+
+4. **Manual Launch with Native Desktop Shell:**
    - Double-click `launcher/StremioMihon.exe` (or run `launcher/Launch-Stremio-Mihon.bat`).
    - The launcher silently starts the local streaming server (`11470`), starts the local WebUI server (`8080`), and connects the native Stremio desktop shell (`stremio-shell-ng.exe`) with hardware MPV acceleration.
 
-4. **Desktop Shortcut (Optional):**
+5. **Desktop Shortcut (Optional):**
    - Run `powershell -ExecutionPolicy Bypass -File launcher/Create-Desktop-Shortcut.ps1` to create a desktop shortcut named **Stremio Mihon** that launches the mod directly.
 
 ---
@@ -113,6 +116,7 @@ stremio-mihon-mod/
 │       ├── Library/             # Library view with Mihon tabs, genre filter & search
 │       └── Player/              # Asynchronous WebAssembly stream decoder
 ├── launcher/
+│   ├── Install-Stremio-Mihon.bat # One-click installer & post-update shortcut repair script
 │   ├── StremioMihon.cs          # Native C# launcher source code
 │   ├── StremioMihon.exe         # Compiled zero-delay native launcher binary
 │   └── Create-Desktop-Shortcut.ps1 # One-click Windows desktop shortcut installer
